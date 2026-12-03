@@ -1,0 +1,50 @@
+Changebrief 0.3 — verification record
+Run on the development Mac, December 3, 2026.
+Browser rendering / pixel comparison was unavailable.
+Optional paid cloud inference was not tested.
+
+
+> changebrief@0.3.0 test
+> node smoke-check.mjs && node checker-check.mjs && node interaction-check.mjs
+
+PASS: document upload/extraction/preview, seven sample rows, source matching, changed request, negation, quote rejection, private routes, invalid inputs, finalization, persistence, CSV and printable export.
+PASS: six artwork checks, actual 23 mg vs 25 mg sodium mismatch, PDF/cell evidence, missing evidence/manual review, invalid rulebook, persistent review notes, export and stale-rule rejection.
+PASS: sample analysis, seven rows, accept/edit/reset, list/cards, search, source highlights, owner answers, finalization blocker, theme, settings saved-project reload, readiness checks, filtering, source inspection, review notes, brief handoff and stale rulebook recheck.
+
+
+> changebrief@0.3.0 test:ai
+> node free-ai-check.mjs
+
+PASS: real local model connection, seven-row hybrid brief, source-validated intents and bounded next-step suggestion with valid citations.
+{
+  "model": "qwen2.5:1.5b",
+  "modelRun": {
+    "model": "qwen2.5:1.5b",
+    "tokens": 195,
+    "durationMs": 3666,
+    "verifiedIntents": 2,
+    "ruleSupplements": 3
+  },
+  "explanation": {
+    "explanation": "Ask the product owner to reconcile the artwork and specification and confirm the approved source before editing.",
+    "action": "confirm_source",
+    "citations": [
+      "rule:SPEC-01",
+      "sample-art:p1-l83",
+      "sample-art:p1-l84",
+      "sample-spec:Content Sheet - US!row52"
+    ],
+    "model": "qwen2.5:1.5b",
+    "durationMs": 1869
+  }
+}
+
+
+Version 0.3.1 — Qwen connection repair, December 3, 2026
+Applied to Downloads/Esko P1 and P2/P1-2.
+PASS: npm test (API, artwork checks, UI interactions).
+PASS: npm run test:ai (real Qwen analysis and cited review suggestion).
+PASS: npm run test:recovery (concurrent cold requests and restart after model stop).
+PASS: CHECK_AI_UI=1 interaction-check.mjs (actual UI setup/reconnect, connection test, analysis and review with the real model).
+Verified free.ready=true, backend=llama.cpp CPU, qwen2.5:1.5b, no cloud key configured.
+Tested repaired app on port 4174 because the existing external terminal process still held 4173.

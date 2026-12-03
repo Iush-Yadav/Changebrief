@@ -1,0 +1,19 @@
+{
+  "name": "changebrief",
+  "version": "0.3.1",
+  "private": true,
+  "description": "Evidence-linked packaging artwork revision brief prototype",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "test": "node smoke-check.mjs && node checker-check.mjs && node interaction-check.mjs",
+    "setup:ai": "node setup-free-ai.mjs",
+    "test:ai": "node free-ai-check.mjs",
+    "test:recovery": "node ai-recovery-check.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

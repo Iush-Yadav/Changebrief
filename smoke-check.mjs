@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import engine from './engine.js';
+const base=process.env.TEST_BASE_URL||'http://127.0.0.1:4173';
+async function request(route,b){const r=await fetch(base+route,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return {status:r.status,data:await r.json()};}
+for(const file of ['/','/styles.css','/app.js','/assets/berry-carton.pdf'])assert.equal((await fetch(base+file)).status,200);
+for(const file of ['/server.js','/.env.example','/runtime/projects'])assert.equal((await fetch(base+file)).status,404);
+const sample=(await request('/api/sample',{})).data;assert.equal(sample.artwork.pages.length,1);assert.ok(sample.spec.lines.some(l=>l.text.includes('Draft / In Review')));
+const pdf=await readFile('public/assets/berry-carton.pdf');const uploaded=await request('/api/documents',{name:'customer-artwork.pdf',base64:pdf.toString('base64')});assert.equal(uploaded.status,200);assert.notEqual(uploaded.data.id,sample.artwork.id);assert.equal(uploaded.data.lines.length,sample.artwork.lines.length);
+assert.equal((await fetch(base+'/preview/'+uploaded.data.id+'?page=1')).status,200);
+assert.equal((await request('/api/documents',{name:'broken.pdf',base64:Buffer.from('not a PDF').toString('base64')})).status,400);
+assert.equal((await request('/api/documents',{name:'image.jpg',base64:'abc'})).status,400);
+const spec=await request('/api/documents',{name:'approved.txt',base64:Buffer.from('Approved weight: 750 g\nOwner: Test').toString('base64')});assert.equal(spec.status,200);
+const result=await request('/api/analyze',{email:sample.email,artworkId:uploaded.data.id,specId:sample.spec.id,mode:'local'});assert.equal(result.status,200);assert.equal(result.data.rows.length,7);assert.equal(result.data.rows.filter(r=>r.type==='ingredient').length,1);const marketing=result.data.rows.find(r=>r.type==='marketing');assert.ok(marketing.evidence.length>=3,'multiline slogan is located');assert.equal(result.data.rows.find(r=>r.type==='net_weight').current,'480g');
+const changed=await request('/api/analyze',{email:'Change from 480 g to 750 g.',artworkId:uploaded.data.id,mode:'local'});assert.equal(changed.data.rows[0].newValue,'750 g');
+assert.equal(engine.extractLocal('Do not change from 480 g to 750 g.')[0].type,'preserve');assert.equal(engine.validateIntents([{type:'net_weight',evidence:'fabricated'}],'source text').intents.length,0);
+assert.equal((await request('/api/analyze',{email:'',artworkId:uploaded.data.id})).status,400);
+const p={id:'smoke-workflow',title:'Smoke workflow',email:sample.email,artworkId:uploaded.data.id,specId:sample.spec.id,...result.data,events:[],dirty:false};
+assert.equal((await request('/api/projects',p)).status,200);assert.equal((await request('/api/finalize',{id:p.id})).status,409);
+p.rows.forEach(r=>{r.status='rejected';});p.rows[0].status='accepted';p.questions.forEach(q=>{q.answer='Approved retain decision';q.source='Test fixture';q.owner='Test owner';});
+await request('/api/projects',p);const finalized=await request('/api/finalize',{id:p.id});assert.equal(finalized.status,200);assert.ok(finalized.data.finalizedAt);const saved=await request('/api/projects',finalized.data);assert.equal(saved.data.finalizedAt,finalized.data.finalizedAt,'unchanged export/save preserves finalization');
+const csv=await (await fetch(base+'/api/export?id='+p.id+'&format=csv')).text();assert.ok(csv.includes('Current value on artwork'));assert.ok(!csv.includes('Marketing copy'));
+const html=await (await fetch(base+'/api/export?id='+p.id+'&format=html')).text();assert.ok(html.includes('Reviewed design brief'));assert.ok(html.includes('Print / save PDF'));
+p.email+=' A change.';p.dirty=true;await request('/api/projects',p);assert.equal((await request('/api/finalize',{id:p.id})).status,409);
+console.log('PASS: document upload/extraction/preview, seven sample rows, source matching, changed request, negation, quote rejection, private routes, invalid inputs, finalization, persistence, CSV and printable export.');
